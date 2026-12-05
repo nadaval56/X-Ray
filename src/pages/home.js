@@ -6,7 +6,8 @@ import { skyDate, sunCard } from '../components/sky.js';
 
 const latest = [...sky.items].sort((a, b) => b.date.localeCompare(a.date))[0];
 
-document.getElementById('sky-home').append(
+// ה-HTML הסטטי (prerender.homeSky) מוחלף כאן בגרסה עם מדידת השמש העדכנית
+document.getElementById('sky-home').replaceChildren(
   h('article', { class: 'card sky-home-card' },
     h('div', { class: 'card-thumb' }, h('img', { src: `${import.meta.env.BASE_URL}images/${latest.image.file}`, alt: latest.image.alt, loading: 'lazy', decoding: 'async' })),
     h('div', { class: 'card-body' },

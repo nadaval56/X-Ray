@@ -2161,3 +2161,9 @@ html.a11y-still .sister-clone { display: none; }
 .map-planet { fill: #b4bdc8; }
 .map-leader { stroke: #4a5563; stroke-width: 0.8; }
 
+
+/* קישורים פנימיים: "עוד מהחלל" בעמוד עצם, "עוד תיקים לחקירה" בעמוד תיק */
+.sky-related { margin-top: 2.5rem; }
+.sky-related h2 { font-size: clamp(1.3rem, 3.5vw, 1.6rem); margin: 0 0 0.75rem; }
+.case-more { padding-top: 0; }
+.case-more h2 { font-size: clamp(1.3rem, 3.5vw, 1.6rem); }
