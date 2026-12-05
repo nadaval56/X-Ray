@@ -144,7 +144,46 @@ export function skyObject(it, items) {
     + (it.more?.length ? `<section class="sky-more-text prose" aria-labelledby="more-t"><h2 id="more-t">עוד על ${it.where?.name ? esc(it.where.name) : `<span dir="ltr">${esc(it.object)}</span>`}</h2>${it.more.map((p) => `<p>${esc(p)}</p>`).join('')}</section>` : '')
     + `<section class="sky-sources" aria-labelledby="src-t"><h2 id="src-t">מקורות</h2><ul>${sources.map((s) => `<li><a href="${esc(s.url)}" rel="noopener" target="_blank">${esc(s.label)}</a></li>`).join('')}</ul>`
     + `<p class="muted">התמונה: שכבת הרנטגן מתוך הפרסום של צ'נדרה (נאס"א), בלי שכבות מטלסקופים אחרים. הצבעים נבחרו כדי להראות את הנתונים — העין לא רואה קרני X.</p></section>`
+    + skyRelated(it, items)
     + `<nav class="sky-pager" aria-label="תמונות נוספות">${navLink(newer, 'newer', 'החדשה יותר')}${navLink(older, 'older', 'הקודמת')}</nav>`;
+}
+
+// "עוד מהחלל": ארבע תמונות קרובות — קודם מאותו סוג מקום (בשביל החלב / מחוצה לה), ואז הקרובות בתאריך.
+// קישורים פנימיים אמיתיים בין עמודי העצמים, כדי שגם זחלן יגיע מכל עמוד לאחרים.
+function skyRelated(it, items) {
+  const near = (o) => Math.abs(Date.parse(o.date) - Date.parse(it.date));
+  const same = (o) => (o.where?.home ?? '') === (it.where?.home ?? '');
+  const pick = items.filter((o) => o !== it).sort((a, b) => (same(b) - same(a)) || near(a) - near(b)).slice(0, 4);
+  return `<section class="sky-related" aria-labelledby="related-t"><h2 id="related-t">עוד מהחלל</h2><ul class="sky-archive">`
+    + pick.map((o) => `<li><a class="sky-tile" href="./sky-${esc(o.id)}.html"><img src="${img(esc(o.image.file))}" alt="" loading="lazy" decoding="async">`
+      + `<span class="sky-tile-title">${esc(o.title)}</span><span class="sky-tile-date">${skyDate(o.date)}</span></a></li>`).join('')
+    + `</ul><p><a href="./sky.html#sky-archive-title">לכל התמונות</a></p></section>`;
+}
+
+// עמוד הבית, "חדש מהחלל": אותו כרטיס ש-src/pages/home.js בונה, כ-HTML סטטי (קישור אמיתי לתמונה האחרונה)
+export function homeSky(sky) {
+  const it = newestFirst(sky.items)[0];
+  return `<article class="card sky-home-card"><div class="card-thumb"><img src="${img(esc(it.image.file))}" alt="${esc(it.image.alt)}" loading="lazy" decoding="async"></div>`
+    + `<div class="card-body"><p class="sky-date">תמונה חדשה מטלסקופ החלל צ'נדרה · <time datetime="${esc(it.date)}">${skyDate(it.date)}</time></p>`
+    + `<h3><a class="card-link" href="./sky-${esc(it.id)}.html">${esc(it.title)}</a></h3><p>${esc(it.text[0])}</p></div></article>`
+    + `<article class="card sky-home-card"><div class="card-body"><p class="sky-date">השמש ברנטגן</p>`
+    + `<h3><a class="card-link" href="./sky.html#sun-title">כמה קרני X השמש פולטת עכשיו?</a></h3></div></article>`;
+}
+
+// בעמוד תיק: "עוד תיקים לחקירה" — מחוץ ל-#case-root, ולכן ה-JS לא מחליף אותו.
+// בלי תשובות: רק כותרת ושאלה, כמו ברשימת התיקים.
+export function caseMore(c, cases, categories) {
+  const pick = cases.filter((o) => o.id !== c.id)
+    .sort((a, b) => ((b.category === c.category) - (a.category === c.category)) || Math.abs(a.difficulty - c.difficulty) - Math.abs(b.difficulty - c.difficulty) || a.title.localeCompare(b.title, 'he'))
+    .slice(0, 4);
+  return `<section class="section case-more" aria-labelledby="case-more-t"><h2 id="case-more-t">עוד תיקים לחקירה</h2><div class="grid">`
+    + pick.map((o) => {
+      const m = o.images.find((im) => im.role === 'main');
+      return `<article class="card"><div class="card-thumb"><img src="${img(`cases/${esc(m.file)}`)}" alt="" loading="lazy" decoding="async"></div>`
+        + `<div class="card-body"><h3><a class="card-link" href="./case-${esc(o.id)}.html">${esc(o.title)}</a></h3><p>${esc(o.question)}</p>`
+        + `<div class="card-meta"><span class="tag">${esc(categories[o.category])}</span>${difficultyBadge(o.difficulty)}</div></div></article>`;
+    }).join('')
+    + `</div><p><a href="./cases.html">לכל התיקים</a> · <a href="./physics.html">איך רנטגן עובד?</a></p></section>`;
 }
 
 export function sunSummary(sun) {

@@ -48,3 +48,18 @@ jobs:
     steps:
       - id: deployment
         uses: actions/deploy-pages@v4
+      # IndexNow (Bing, Yandex ועוד; גוגל לא משתמש בזה): מודיעים על כל הכתובות שבמפת האתר, רק בדחיפה ל-main,
+      # לא בבנייה השעתית. המפתח הוא קובץ ציבורי בשורש האתר — הוא מוכיח בעלות ולא נותן שום הרשאה. לא מכשיל פריסה.
+      - if: github.event_name == 'push'
+        continue-on-error: true
+        env:
+          KEY: 8090534434a75bc40252b4140c42f3ea
+          SITE: https://roentgen.co.il
+        run: |
+          for i in $(seq 1 20); do
+            [ "$(curl -s "$SITE/$KEY.txt")" = "$KEY" ] && break; sleep 15
+          done
+          urls=$(curl -s "$SITE/sitemap.xml" | grep -oE '<loc>[^<]+' | sed 's/<loc>//' | jq -R . | jq -s .)
+          jq -n --arg key "$KEY" --arg host roentgen.co.il --arg kl "$SITE/$KEY.txt" --argjson urls "$urls" \
+            '{host: $host, key: $key, keyLocation: $kl, urlList: $urls}' > body.json
+          curl -s -w "\nHTTP %{http_code}\n" -H 'Content-Type: application/json; charset=utf-8' -d @body.json https://api.indexnow.org/indexnow

@@ -50,6 +50,10 @@ function metaTags({ page, title, description, ogTitle, ogText, imageAlt }) {
 
 const partial = (name) => readFileSync(resolve(import.meta.dirname, 'src/partials', `${name}.html`), 'utf8');
 
+// נתונים מובנים (schema.org) לעמוד, לפני </head>
+const jsonLd = (obj) => `<script type="application/ld+json">${JSON.stringify({ '@context': 'https://schema.org', ...obj }).replace(/</g, '\\u003c')}</script>`;
+const PUBLISHER = { '@type': 'Organization', name: SITE.name, url: SITE.url };
+
 // מחליף <!-- @header --> / <!-- @footer --> בכל עמוד ב-partial המשותף,
 // מסמן את פריט הניווט הפעיל וממלא את שם האתר מקובץ ההגדרות.
 function layoutPartials() {
@@ -141,6 +145,8 @@ function seoFiles() {
       const sorted = [...CASES].sort((a, b) => a.difficulty - b.difficulty || a.title.localeCompare(b.title, 'he'));
       page('cases.html', (html) => fill(html, '<div id="cases-root">', prerender.casesList(sorted, CATEGORIES)));
       page('history.html', (html) => fill(html, '<div id="timeline-root">', prerender.timeline(readContent('timeline.json'))));
+      page('index.html', (html) => fill(html, '<div id="sky-home" class="sky-home">', prerender.homeSky(readContent('sky.json')))
+        .replace('</head>', `${jsonLd({ '@type': 'WebSite', name: SITE.name, url: SITE.url, inLanguage: 'he', publisher: PUBLISHER })}\n  </head>`));
       page('sky.html', (html) => {
         const sky = readContent('sky.json');
         html = fill(html, '<div id="sky-feature">', prerender.skyFeature(sky));
@@ -166,6 +172,11 @@ function seoFiles() {
           .replace(/<meta name="description" content="[^"]*"/, `<meta name="description" content="${attr(description)}"`)
           .replace(/<!--og-->[\s\S]*?<!--\/og-->/, og);
         html = fill(html, '<div class="container" id="case-root">', prerender.caseBody(c, CATEGORIES));
+        html = fill(html, '<div class="container" id="case-more">', prerender.caseMore(c, CASES, CATEGORIES));
+        html = html.replace('</head>', `${jsonLd({
+          '@type': 'LearningResource', name: c.title, description, url: `${SITE.url}case-${c.id}.html`, inLanguage: 'he',
+          learningResourceType: 'תיק לחקירה', isAccessibleForFree: true, image: main ? `${SITE.url}images/cases/${main.file}` : undefined, publisher: PUBLISHER,
+        })}\n  </head>`);
         this.emitFile({ type: 'asset', fileName: `case-${c.id}.html`, source: html });
       }
 
@@ -181,16 +192,23 @@ function seoFiles() {
           .replace(/<meta name="description" content="[^"]*"/, `<meta name="description" content="${attr(description)}"`)
           .replace(/<!--og-->[\s\S]*?<!--\/og-->/, og);
         html = fill(html, '<div class="container sky-object-page" id="sky-object-root">', prerender.skyObject(it, skyItems));
+        html = html.replace('</head>', `${jsonLd({
+          '@type': 'Article', headline: it.title, description, url: `${SITE.url}sky-${it.id}.html`, inLanguage: 'he',
+          datePublished: it.date, image: `${SITE.url}images/${it.image.file}`, about: { '@type': 'Thing', name: it.object },
+          author: PUBLISHER, publisher: PUBLISHER,
+        })}\n  </head>`);
         this.emitFile({ type: 'asset', fileName: `sky-${it.id}.html`, source: html });
       }
       delete bundle['sky-object.html'];
 
+      // lastmod רק איפה שיש תאריך אמיתי (תאריך הפרסום של כל תמונה ב"רנטגן בחלל"). תאריך בנייה — שמתחלף כל שעה —
+      // היה מלמד את גוגל להתעלם מ-lastmod.
       const urls = [
-        ...PAGES.filter((p) => p !== 'case' && p !== 'sky-object' && p !== '404').map((p) => (p === 'index' ? '' : `${p}.html`)),
-        ...CASES.map((c) => `case-${c.id}.html`),
-        ...skyItems.map((it) => `sky-${it.id}.html`),
+        ...PAGES.filter((p) => p !== 'case' && p !== 'sky-object' && p !== '404').map((p) => [p === 'index' ? '' : `${p}.html`]),
+        ...CASES.map((c) => [`case-${c.id}.html`]),
+        ...skyItems.map((it) => [`sky-${it.id}.html`, it.date]),
       ]
-        .map((u) => `  <url><loc>${SITE.url}${u}</loc></url>`)
+        .map(([u, d]) => `  <url><loc>${SITE.url}${u}</loc>${d ? `<lastmod>${d}</lastmod>` : ''}</url>`)
         .join('\n');
       this.emitFile({ type: 'asset', fileName: 'sitemap.xml',
         source: `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls}\n</urlset>\n` });
